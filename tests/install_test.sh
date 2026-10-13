@@ -107,12 +107,26 @@ test_runtime_paths_use_mise_shims() {
 
 }
 
+test_github_app_token_broker_is_installed_as_a_system_service() {
+    local output
+
+    output=$(bash "$INSTALLER" --dry-run 2>&1) || {
+        fail "token broker dry-run succeeds"
+        return
+    }
+
+    assert_contains "$output" "python3-cryptography" "dry-run installs system cryptography"
+    assert_contains "$output" "github-app-token.socket" "dry-run enables token socket"
+    assert_contains "$output" "/etc/ai-agent-home/github-app" "dry-run creates root-only App directory"
+}
+
 
 test_dry_run_lists_every_install_phase
 test_blender_batch_installation
 test_help_documents_non_mutating_mode
 test_unknown_option_fails
 test_runtime_paths_use_mise_shims
+test_github_app_token_broker_is_installed_as_a_system_service
 
 if ((failures > 0)); then
     printf '%d test(s) failed\n' "$failures" >&2

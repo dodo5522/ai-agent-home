@@ -130,7 +130,7 @@ fi
 log "installing Ubuntu packages"
 run_as_root apt-get update
 run_as_root apt-get install -y --no-install-recommends \
-    build-essential ca-certificates curl git jq gh util-linux \
+    build-essential ca-certificates curl git jq gh python3-cryptography util-linux \
     libegl1 libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 \
     libxinerama1 libxrandr2 libxrender1 libxxf86vm1
 
@@ -210,3 +210,20 @@ else
 fi
 
 log "dependency installation completed"
+
+log "installing GitHub App token broker"
+run_as_root groupadd --system --force github-app-token
+run_as_root usermod --append --groups github-app-token takashi
+run_as_root install -d -o root -g root -m 0700 /etc/ai-agent-home/github-app
+run_as_root install -d -o root -g root -m 0755 /usr/local/lib/ai-agent-home/github_app_token_broker
+run_as_root install -o root -g root -m 0755 \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/broker.py" \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/client.py" \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/server.py" \
+    /usr/local/lib/ai-agent-home/github_app_token_broker/
+run_as_root install -o root -g root -m 0644 \
+    "$REPO_ROOT/systemd/github-app-token.service" \
+    "$REPO_ROOT/systemd/github-app-token.socket" \
+    /etc/systemd/system/
+run_as_root systemctl daemon-reload
+run_as_root systemctl enable --now github-app-token.socket
