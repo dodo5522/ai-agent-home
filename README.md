@@ -201,5 +201,4 @@ SSHコマンドの転送元・転送先の両ポートもその番号に合わ�
 
 ```bash
 ./tests/install_test.sh
-bash tests/issue_workflow_test.sh
 ```
