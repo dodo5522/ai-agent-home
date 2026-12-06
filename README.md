@@ -87,14 +87,16 @@ GITHUB_APP_CLIENT_ID=<client-id>
 GITHUB_APP_INSTALLATION_ID=<installation-id>
 ```
 
-### user service の有効化
+### Rex personal server
 
 ```bash
-systemctl --user daemon-reload
-systemctl --user enable --now herdr.service herdr-agents.service
+rex server install
+rex version
 ```
 
-詳細は [`docs/HERDR-SYSTEMD-SETUP.md`](docs/HERDR-SYSTEMD-SETUP.md) を参照してください。
+インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
+接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
+既存 Herdr 環境の撤去と作業手順の移行は別途対応します。以下の Herdr 文書は移行前の環境向けです。
 
 ### Blender batch modeling
 
@@ -108,7 +110,6 @@ Google Driveへの転送は既存の `bin/google-drive-uploader` を利用しま
 
 Issue ごとの task root と worktree の作成、レビュー中の保持、マージ後の安全な
 片付けは [共通手順](.codex/AGENTS.md) に従います。Herdr は必要ありません。
-以前の Herdr 環境向けの記録は [旧手順](docs/HERDR-TASK-LIFECYCLE.md) に残しています。
 
 ## インストール確認
 

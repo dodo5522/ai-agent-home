@@ -38,5 +38,4 @@ correct the blocker, produce a fresh inventory, and request fresh approval.
 
 Existing worktrees outside task roots, including blog-pet's `.worktrees/`, are
 unmanaged. Inventory them separately and do not automatically adopt or remove
-them. Previous Herdr lifecycle documentation is historical and does not govern
-new Issue tasks.
+them.

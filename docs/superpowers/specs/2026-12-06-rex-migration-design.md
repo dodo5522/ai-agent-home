@@ -34,7 +34,7 @@ combine installation, removal, and workflow changes into one larger review.
 
 The PRs should target main and avoid requiring an unmerged sibling PR. If a
 dependency proves unavoidable, document it in the PR and coordinate the order.
-Keep historical designs distinguishable from current operational instructions.
+Remove obsolete Herdr-specific policies and designs from the current tree; Git history retains them.
 
 ## Verification
 
