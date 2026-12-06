@@ -1,5 +1,8 @@
 # Herdr Task Lifecycle
 
+> Historical reference for the previous Herdr environment. New Issue work
+> follows [the shared workflow](../.codex/AGENTS.md) without requiring Herdr.
+
 This document is the sole operational source of truth for Herdr-managed Issue
 tasks, from `herdr-task start` through approved cleanup. The low-level state
 schema and state-only CLI are documented in

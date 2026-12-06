@@ -69,7 +69,7 @@ test_blender_batch_installation() {
     assert_contains "$output" "blender --background --factory-startup" "Blender headless startup is verified"
     config=$(<"$MISE_CONFIG")
     assert_contains "$config" 'blender = "5.2.2"' "Blender remains pinned"
-    assert_contains "$config" 'codex = "0.155.1"' "Codex remains pinned"
+    assert_contains "$config" 'codex = "0.160.1"' "Codex remains pinned"
     config=$(<"$CODEX_CONFIG")
     if [[ $output == *mcp-for-blender* || $output == *tools/blender_mcp* ||
           $config == *'[mcp_servers.blender]'* ||
@@ -280,8 +280,8 @@ test_herdr_task_state_contract_is_installed_and_documented() {
     fi
 
     readme=$(<"$REPO_ROOT/README.md")
-    assert_contains "$readme" 'docs/HERDR-TASK-STATE.md' \
-        "README links to the Herdr task-state operator reference"
+    assert_contains "$readme" 'docs/HERDR-TASK-LIFECYCLE.md' \
+        "README links to historical Herdr lifecycle documentation"
 
     if [[ ! -f $HERDR_TASK_STATE_DOC ]]; then
         fail "Herdr task-state operator reference exists"
@@ -338,8 +338,8 @@ test_herdr_task_lifecycle_contract_is_installed_and_documented() {
     fi
 
     readme=$(<"$REPO_ROOT/README.md")
-    assert_contains "$readme" 'bin/herdr-task start 32' \
-        "README documents the Herdr task start command"
+    assert_contains "$readme" '.codex/AGENTS.md' \
+        "README links to the shared Issue workflow"
 
     if [[ -f $HERDR_TASK_DOC ]]; then
         pass "Herdr task lifecycle operator reference exists"
