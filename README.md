@@ -1,7 +1,6 @@
 # ai-agent-home
 
-Ubuntu Server VM 上で Herdr を常時稼働させ、VM の再起動後に Herdr と
-Codex セッションを自動復旧するためのホームディレクトリテンプレートです。
+Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレクトリテンプレートです。
 
 ## 対応環境
 
@@ -20,8 +19,9 @@ Codex セッションを自動復旧するためのホームディレクトリ�
   `jq`、`gh`、`util-linux`（`flock` を含む）、BlenderのOpenGL/X11ランタイム
   (`libgl1`、`libsm6`、`libx11-6` など)
 - Tailscale
+- Rex の公式 Ubuntu パッケージとログインユーザーの personal server
 - mise管理のBlender 5.2.2
-- `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Herdr、Node.js、Python、uv
+- `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
 - `bin/get-github-app-token.py` が使用する Python パッケージ `PyJWT[crypto]`
 
 既に存在する Tailscale と mise は再インストールしません。`apt-get`、
@@ -60,11 +60,10 @@ sudo tailscale up
 
 表示された URL を開き、対象の tailnet に端末を登録します。
 
-### Codex と Herdr の認証・連携
+### Codex の認証
 
 ```bash
 codex login
-herdr integration install codex
 ```
 
 各コマンドの案内に従って認証してください。
@@ -124,10 +123,10 @@ mise current
 mise exec python -- python -c 'import jwt; print(jwt.__version__)'
 ```
 
-Herdr の稼働状態は次のコマンドで確認できます。
+Rex のバージョンは次のコマンドで確認できます。
 
 ```bash
-systemctl --user status herdr.service herdr-agents.service
+rex version
 ```
 
 ## 更新と再実行

@@ -49,6 +49,9 @@ test_dry_run_lists_every_install_phase() {
     assert_contains "$output" "git jq gh util-linux" "dry-run installs GitHub CLI"
     assert_contains "$output" "tailscale.com/install.sh" "dry-run includes Tailscale"
     assert_contains "$output" "mise.run" "dry-run includes mise"
+    assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex installer"
+    assert_contains "$output" "rex server install" "dry-run installs Rex personal server"
+    assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
     assert_contains "$output" "PyJWT[crypto]" "dry-run includes Python dependencies"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
@@ -103,14 +106,9 @@ test_runtime_paths_use_mise_shims() {
     local shebang
     local bootstrap
 
-    service=$(cat "$REPO_ROOT/.config/systemd/user/herdr.service")
     shebang=$(head -n 1 "$REPO_ROOT/bin/get-github-app-token.py")
     bootstrap=$(cat "$REPO_ROOT/bin/start-herdr-agents.sh")
 
-    assert_contains \
-        "$service" \
-        "/home/takashi/.local/share/mise/shims/herdr server" \
-        "Herdr service uses the mise shim"
     if [[ $shebang == '#!/home/takashi/.local/share/mise/shims/python3' ]]; then
         pass "GitHub token helper uses the mise Python shim"
     else
