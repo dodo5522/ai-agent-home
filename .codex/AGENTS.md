@@ -89,6 +89,5 @@ only those approved resources; preserve shared parent tabs, the repository
 session, and other Issues' panes. A stale or ambiguous ID is a blocker to closing
 that resource, not permission to close a replacement by name.
 
-Existing worktrees outside task roots, including blog-pet's `.worktrees/`, are
-unmanaged. Inventory them separately and do not automatically adopt or remove
-them.
+Existing worktrees outside task roots are unmanaged. Inventory them separately
+and do not automatically adopt or remove them.
