@@ -95,7 +95,6 @@ rex version
 
 インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
 接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
-既存 Herdr 環境の撤去は別途対応します。
 
 ### Blender batch modeling
 

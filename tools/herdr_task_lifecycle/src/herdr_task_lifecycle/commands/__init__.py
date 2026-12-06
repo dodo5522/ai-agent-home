@@ -1,1 +1,0 @@
-"""Lifecycle command implementations."""
