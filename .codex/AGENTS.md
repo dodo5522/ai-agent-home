@@ -20,11 +20,21 @@ Git worktrees directly; no terminal multiplexer is required.
 
 ## Rex layout and parallel work
 
+```text
+Session: owner/repository
+├─ Tab: #78 Issue title
+│  ├─ Pane: Codex in Issue #78 worktree
+│  └─ Pane: tests or logs (when needed)
+└─ Tab: #79 Issue title
+   ├─ Pane: Codex in Issue #79 worktree
+   └─ Pane: tests or logs (when needed)
+```
+
 - Use one Rex session per repository, named `owner/repository`, and one tab
   (CLI `window`) per Issue, named `#<number> <short title>`. Run each Issue's
   Codex in its own pane (CLI `block`) and dedicated worktree. Add test or log
-  panes only when needed. Parallel sub-Issues each use a separate Codex pane,
-  worktree, feature branch, and PR.
+  panes only when needed. Parallel sub-Issues each use their own Issue tab and
+  Codex pane, worktree, feature branch, and PR, as shown above.
 - When asked to start a different Issue from within Rex, before implementation
   inspect and create or reuse that Issue's worktree and tab. Start or resume
   Codex in its worktree in that tab, and hand off the Issue, relevant context,
