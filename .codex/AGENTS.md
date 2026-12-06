@@ -35,8 +35,10 @@ Session: owner/repository
   (CLI `window`) per independent or parent Issue, named `#<number> <short
   title>`. Place each sub-Issue in a separate pane (CLI `block`) within its
   parent Issue's tab. Each Issue and sub-Issue has its own Codex pane,
-  worktree and feature branch; use separate PRs. Add test or log panes only
-  when needed.
+  worktree and feature branch; use separate PRs. The agent may create a test
+  or log pane when continuous output is useful or the user asks to see it.
+  Use the relevant Issue's worktree and record the pane ID. Do not normally
+  create a pane for a one-off command.
 - When asked to start a different Issue from within Rex, before implementation
   inspect and create or reuse its dedicated worktree and destination: a new
   Issue tab for an independent Issue, or a separate pane in the parent tab for
