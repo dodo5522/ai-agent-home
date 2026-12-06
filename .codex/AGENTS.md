@@ -24,8 +24,7 @@ Git worktrees directly; no terminal multiplexer is required.
 Session: owner/repository
 ├─ Tab: #78 Parent issue
 │  ├─ Pane: Codex in Issue #78 worktree
-│  ├─ Pane: Codex in sub-Issue #80 worktree
-│  └─ Pane: tests or logs (when needed)
+│  └─ Pane: Codex in sub-Issue #80 worktree
 └─ Tab: #79 Issue title
    ├─ Pane: Codex in Issue #79 worktree
    └─ Pane: tests or logs (when needed)
