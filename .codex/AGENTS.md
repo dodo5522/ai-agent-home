@@ -20,17 +20,18 @@ Git worktrees directly; no terminal multiplexer is required.
 
 ## Rex layout and parallel work
 
-- When working with Rex, use one session per repository, named `owner/repository`.
-  Use one tab (CLI `window`) per Issue, named `#<number> <short title>`.
-- Run that Issue's Codex in its own pane (CLI `block`), with the Issue's
-  dedicated worktree as its working directory. Add test or log panes only
-  when needed, using the same worktree unless the task requires another path.
-- Reuse matching sessions and Issue tabs after inspecting their state. Record
-  the exact session, tab, and task-created pane IDs in the task's working
-  context. Do not rely on the user's focused pane to identify a task.
-- To work on multiple GitHub sub-Issues in parallel, run a separate Codex in
-  each Issue's Rex pane and use a separate worktree and feature branch for
-  each Issue. Keep its work and PR independent of the other sub-Issues.
+- Use one Rex session per repository, named `owner/repository`, and one tab
+  (CLI `window`) per Issue, named `#<number> <short title>`. Run each Issue's
+  Codex in its own pane (CLI `block`) and dedicated worktree. Add test or log
+  panes only when needed. Parallel sub-Issues each use a separate Codex pane,
+  worktree, feature branch, and PR.
+- When asked to start a different Issue from within Rex, before implementation
+  inspect and create or reuse that Issue's worktree and tab. Start or resume
+  Codex in its worktree in that tab, and hand off the Issue, relevant context,
+  worktree and branch so work continues there. Do not reuse or rename the
+  previous Issue's tab, or assume the current conversation can be moved there.
+  Inspect matching resources before reuse and record exact session, tab and
+  task-created pane IDs; do not identify tasks by the user's focused pane.
 - To divide work within a single Issue, use built-in subagents. They normally
   share the Issue worktree, so assign non-overlapping edits. If their changes
   may conflict, provide separate worktrees under the same task root and
