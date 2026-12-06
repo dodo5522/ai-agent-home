@@ -18,6 +18,36 @@ Git worktrees directly; no terminal multiplexer is required.
 - Keep the task root and worktree while a PR is open or may receive review
   updates. For work without a PR, wait for explicit completion confirmation.
 
+## Rex layout and parallel work
+
+- When working with Rex, use one session per repository, named `owner/repository`.
+  Use one tab (CLI `window`) per Issue, named `#<number> <short title>`.
+- Run that Issue's Codex in its own pane (CLI `block`), with the Issue's
+  dedicated worktree as its working directory. Add test or log panes only
+  when needed, using the same worktree unless the task requires another path.
+- Reuse matching sessions and Issue tabs after inspecting their state. Record
+  the exact session, tab, and task-created pane IDs in the task's working
+  context. Do not rely on the user's focused pane to identify a task.
+- To work on multiple GitHub sub-Issues in parallel, run a separate Codex in
+  each Issue's Rex pane and use a separate worktree and feature branch for
+  each Issue. Keep its work and PR independent of the other sub-Issues.
+- To divide work within a single Issue, use built-in subagents. They normally
+  share the Issue worktree, so assign non-overlapping edits. If their changes
+  may conflict, provide separate worktrees under the same task root and
+  integrate their changes deliberately. Built-in subagents do not require
+  separate Rex panes.
+- Keep Issue tabs and worktrees while their PRs are open or may receive review
+  updates. The repository session is shared; never close it merely because
+  one Issue is complete.
+- Outside Rex, continue the Git worktree workflow. Do not make Rex availability
+  a prerequisite for Issue work or silently target an unrelated session.
+  Do not create Rex resources solely to satisfy the layout convention. If the
+  user later moves the task into Rex, reuse the existing Issue worktree and
+  branch, inspect or create its repository session and Issue tab, and start or
+  resume Codex there. Do not create a duplicate worktree for the same task.
+  Terminals that were already open before the task are not task-owned cleanup
+  targets.
+
 ## After a PR is merged
 
 Switch the same repository's primary checkout to the target branch, pull with
@@ -35,6 +65,12 @@ execution, repeat the inventory and verify it has not changed; if it has, show
 the new inventory and obtain fresh approval. Remove only the approved resources
 using Git's worktree commands where applicable. If cleanup stops partway,
 correct the blocker, produce a fresh inventory, and request fresh approval.
+
+If Rex was used, include the exact task-created tab and pane IDs and their
+current running processes in the cleanup inventory and approval scope. Close
+only those approved resources; preserve the shared repository session and
+other Issues' tabs and panes. A stale or ambiguous ID is a blocker to closing
+that resource, not permission to close a replacement by name.
 
 Existing worktrees outside task roots, including blog-pet's `.worktrees/`, are
 unmanaged. Inventory them separately and do not automatically adopt or remove
