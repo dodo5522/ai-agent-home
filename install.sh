@@ -144,6 +144,14 @@ else
     log "Tailscale is already installed; skipping"
 fi
 
+log "installing Rex"
+download_and_run \
+    https://pkgs.superlogical.com/rex/install.sh \
+    "$temporary_directory/install-rex.sh" \
+    sh
+run rex version
+run rex server install
+
 mise_bin=$(command -v mise 2>/dev/null || true)
 if [[ $DRY_RUN == true ]] || [[ -z $mise_bin ]]; then
     log "installing mise"
