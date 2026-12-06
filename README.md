@@ -96,6 +96,25 @@ rex version
 インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
 接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
 
+### Rex Skill と hook の導入
+
+Rex 本体のインストール後、Agent を利用するユーザーで実行します。
+`install.sh` は Skill と hook の導入を実行しないため、この設定を別途行ってください。
+
+```bash
+rex skill setup
+rex skill status
+```
+
+検出された Claude Code や Codex に Skill とセッション開始時の hook が導入されます。
+Codex のみを設定する場合は `rex skill setup --agent codex` を使用します。
+`rex skill status` で対象の Skill と hook が `current` になっていることを確認してください。
+
+Codex では `/hooks` から Rex の hook を承認します。その後、Rex 内で新しい Agent
+セッションを開始してください。Claude Code では起動先のフォルダーを信頼する必要があります。
+導入や更新のために `rex skill setup` は再実行できます。
+詳細は [Rex の公式 Agent 導入手順](https://www.superlogical.com/rex/docs/automate/agent-skill) を参照してください。
+
 ### Blender batch modeling
 
 Blender標準CLIでバックグラウンド実行します。MCPサーバーやGUIは不要です。
