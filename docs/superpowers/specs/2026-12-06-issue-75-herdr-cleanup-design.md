@@ -2,7 +2,7 @@
 
 ## Goal and scope
 
-Remove the retired Herdr-specific entry points, Python projects, tests, and example configuration from the repository. Remove installer-test assumptions and other active references to those components. Keep the manual uninstall guide usable for existing installations, including the preservation of runtime state and worktrees.
+Remove the retired Herdr-specific entry points, Python projects, tests, and example configuration from the repository. Remove installer-test assumptions and other active references to those components. Remove the completed manual uninstall guide as well. Preserve runtime state and worktrees.
 
 ## Approach
 
