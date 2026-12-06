@@ -55,6 +55,8 @@ mise uninstall herdr@VERSION
 - `~/.codex/skills/herdr/` 内の Herdr 専用 Skill ファイル
 - `~/.codex/herdr-agent-state.sh` と、それを呼び出す `~/.codex/hooks.json` の Herdr 用設定
 
+確認と承認を済ませたファイルは、例えば `rm -i -- ~/.config/herdr/config.toml` のように
+パスを一つずつ指定し、表示される確認に応じて削除します。存在しないファイルは省略します。
 `hooks.json` は他の hook を残して Herdr のエントリーだけ編集します。Git 管理対象の
 ファイルを削除すると作業ツリーに変更が生じます。共有の `tools/herdr_*` ソース、
 Herdr の session ファイルや `~/.local/state/ai-agent-home/` はこの手順では削除しません。
