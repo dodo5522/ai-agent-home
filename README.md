@@ -95,13 +95,7 @@ rex version
 
 インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
 接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
-既存 Herdr 環境の撤去と作業手順の移行は別途対応します。以下の Herdr 文書は移行前の環境向けです。
-
-### Herdr Skill
-
-Herdr 管理下の workspace、pane、Agent を Codex から安全に操作する手順は
-[`docs/HERDR-SKILL.md`](docs/HERDR-SKILL.md) を参照してください。upstream Skill の
-配置、発火条件、Agent の状態別対応、更新方法を記載しています。
+既存 Herdr 環境の撤去は別途対応します。
 
 ### Blender batch modeling
 
