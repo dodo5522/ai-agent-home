@@ -36,28 +36,10 @@ When review feedback is received:
 - Do not create a new Pull Request unless explicitly requested.
 - Do not merge the Pull Request.
 
-## Recommended implementation order
+## Issue task workflow
 
-The canonical Herdr foundation Issue order is maintained in
-[`docs/HERDR-TASK-LIFECYCLE.md`](docs/HERDR-TASK-LIFECYCLE.md#recommended-implementation-order).
-When completing an Issue listed there, update that section in the same feature
-branch before creating or updating the Issue's Pull Request:
-
-- Remove the completed Issue from the list.
-- Move the remaining Issues up to fill its position while preserving their
-  relative order.
-- Keep the advisory-order note and any applicable priority exceptions accurate.
-
-Treat the Issue work as complete for this update when its implementation is
-ready for Pull Request review. Include the order update in that Issue's PR so
-the canonical list advances through reviewed changes without direct commits to
-`main`.
-
-## Herdr task details
-
-The shared Codex Issue workflow is in [`.codex/AGENTS.md`](.codex/AGENTS.md).
-This repository's resource model and exact cleanup procedure are in
-[`docs/HERDR-TASK-LIFECYCLE.md`](docs/HERDR-TASK-LIFECYCLE.md).
+The shared Codex Issue workflow, including safe cleanup, is in
+[`.codex/AGENTS.md`](.codex/AGENTS.md).
 
 ## Commit policy
 

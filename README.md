@@ -87,20 +87,16 @@ GITHUB_APP_CLIENT_ID=<client-id>
 GITHUB_APP_INSTALLATION_ID=<installation-id>
 ```
 
-### user service の有効化
+### Rex personal server
 
 ```bash
-systemctl --user daemon-reload
-systemctl --user enable --now herdr.service herdr-agents.service
+rex server install
+rex version
 ```
 
-詳細は [`docs/HERDR-SYSTEMD-SETUP.md`](docs/HERDR-SYSTEMD-SETUP.md) を参照してください。
-
-### Herdr Skill
-
-Herdr 管理下の workspace、pane、Agent を Codex から安全に操作する手順は
-[`docs/HERDR-SKILL.md`](docs/HERDR-SKILL.md) を参照してください。upstream Skill の
-配置、発火条件、Agent の状態別対応、更新方法を記載しています。
+インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
+接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
+既存 Herdr 環境の撤去は別途対応します。
 
 ### Blender batch modeling
 
@@ -110,65 +106,10 @@ Blender標準CLIでバックグラウンド実行します。MCPサーバーやG
 Google Driveへの転送は既存の `bin/google-drive-uploader` を利用します。
 [Blender Skill運用手順](docs/BLENDER-SKILL.md) に実行・保存・移行手順を記載しています。
 
-### Herdr タスクライフサイクル
+### Issue 作業手順
 
-Codex のリポジトリ共通の Issue 作業・cleanup 規則は
-[`.codex/AGENTS.md`](.codex/AGENTS.md) に置きます。このホームディレクトリを
-`/home/takashi` として利用すると `~/.codex/AGENTS.md` になり、新しい Codex
-セッションから blog-tech や blog-pet でも読み込まれます。既存セッションには
-自動反映されません。両リポジトリにツールや `.codex` を複製する必要はなく、
-PATH 上の `/home/takashi/bin/herdr-task` を利用します。
-
-Issue 対応の開始、PR / review 中の保持、安全な cleanup と再試行の運用規則は
-[`docs/HERDR-TASK-LIFECYCLE.md`](docs/HERDR-TASK-LIFECYCLE.md) を参照してください。
-状態ファイルのスキーマと低レベル CLI は
-[`docs/HERDR-TASK-STATE.md`](docs/HERDR-TASK-STATE.md) に分離されています。
-
-Issue 対応では、marked task root配下にfeature worktreeを作成してから、Herdrの
-Workspace / Tab とworktree / branchを状態へ記録します。詳細な境界・再実行・
-cleanup規則は上記のライフサイクル文書を参照してください。
-
-```bash
-bin/herdr-task start 32 --cwd /home/takashi/work/tasks/issue-32/worktree
-```
-
-目指す運用は、リポジトリごとの常設受付AgentからIssue専用のimplementer／reviewerへ
-委譲する形です。自動振り分け・reviewer追加・結果回収は実装途中です。
-実装済み機能と残件は[引き継ぎ表](docs/HERDR-TASK-LIFECYCLE.md#target-operation-and-implementation-handoff)
-を参照してください。Herdr基盤の推奨対応順は
-[Recommended implementation order](docs/HERDR-TASK-LIFECYCLE.md#recommended-implementation-order)
-に記載しています。常設Agentを複数Issueの共有ワーカーとしては扱いません。
-
-長期 Agent の定義は、まず `.config/ai-agent-home/agents.toml.example` を
-`.config/ai-agent-home/agents.toml` にコピーしてから、ローカル環境に合わせて設定します。
-実設定は `cwd` が環境依存のためGit管理外です。これは ai-agent-home tooling の設定であり、
-Herdr 自身の設定が属する `.config/herdr/` とは分離されます。Agentは名前単位で冪等に
-reconcile されます。
-
-```bash
-cp .config/ai-agent-home/agents.toml.example .config/ai-agent-home/agents.toml
-```
-
-```bash
-herdr-agents reconcile --config .config/ai-agent-home/agents.toml
-```
-
-`herdr-task start` は Issue の root Pane に implementer Agent を起動・再利用します。
-Agent の session 復元は #10、モデル選択と複雑度ベースの routing は #44 の責務です。
-
-実装は責務ごとに分離されています。
-
-```text
-herdr_task_lifecycle ──> herdr_agents ──> herdr_runtime
-         │                                  ▲
-         ├──────────────────────────────────┘
-         └──────────────> herdr_task_state
-```
-
-`herdr_agents` は名前指定の検索・起動・配置検証・promptを提供する共通機能です。
-Issue用Agentがこれを利用しても常設にはなりません。`agents.toml`を読み込む
-`herdr-agents reconcile`だけが、systemd bootstrapで復旧する常設coordinatorを
-管理します。
+Issue ごとの task root と worktree の作成、レビュー中の保持、マージ後の安全な
+片付けは [共通手順](.codex/AGENTS.md) に従います。Herdr は必要ありません。
 
 ## インストール確認
 
@@ -260,18 +201,4 @@ SSHコマンドの転送元・転送先の両ポートもその番号に合わ�
 
 ```bash
 ./tests/install_test.sh
-uv run --project tools/herdr_task_state --group dev pytest tools/herdr_task_state/tests
-uv run --project tools/herdr_task_state --group dev ruff format --check tools/herdr_task_state/src tools/herdr_task_state/tests
-uv run --project tools/herdr_task_state --group dev ruff check tools/herdr_task_state/src tools/herdr_task_state/tests
-uv run --project tools/herdr_task_lifecycle --group dev pytest tools/herdr_task_lifecycle/tests
-uv run --project tools/herdr_task_lifecycle --group dev ruff format --check tools/herdr_task_lifecycle/src tools/herdr_task_lifecycle/tests
-uv run --project tools/herdr_task_lifecycle --group dev ruff check tools/herdr_task_lifecycle/src tools/herdr_task_lifecycle/tests
-bash tests/herdr_task_lifecycle_test.sh
-```
-
-Herdr task-state CLI と task lifecycle CLI は、それぞれリポジトリの wrapper から実行できます。
-
-```bash
-bin/herdr-task-state validate
-bin/herdr-task start 32 --cwd /home/takashi/work/tasks/issue-32/worktree
 ```
