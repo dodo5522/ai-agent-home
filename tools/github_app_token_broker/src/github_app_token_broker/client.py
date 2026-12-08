@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import socket
+import sys
 from pathlib import Path
 
 _REQUEST = b"GET\n"
 _MAX_RESPONSE_SIZE = 4096
+DEFAULT_SOCKET_PATH = Path("/run/github-app-token/token.sock")
 
 
 class TokenClientError(Exception):
@@ -33,3 +35,14 @@ def read_token(socket_path: Path, timeout: float) -> str:
     if not token or any(character.isspace() or not character.isprintable() for character in token):
         raise TokenClientError("cannot load GitHub App token")
     return token
+
+
+def main(socket_path: Path = DEFAULT_SOCKET_PATH) -> int:
+    """Write one broker token to stdout, or a generic error to stderr."""
+    try:
+        token = read_token(socket_path, timeout=10)
+    except TokenClientError:
+        print("cannot load GitHub App token", file=sys.stderr)
+        return 1
+    print(token)
+    return 0

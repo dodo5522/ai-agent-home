@@ -39,14 +39,14 @@ test_dry_run_lists_every_install_phase() {
 
     assert_contains "$output" "apt-get install" "dry-run includes Ubuntu packages"
     assert_contains "$output" "util-linux" "dry-run includes flock provider"
-    assert_contains "$output" "git jq gh util-linux" "dry-run installs GitHub CLI"
+    assert_contains "$output" "git jq gh" "dry-run installs GitHub CLI"
     assert_contains "$output" "tailscale.com/install.sh" "dry-run includes Tailscale"
     assert_contains "$output" "mise.run" "dry-run includes mise"
     assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex installer"
     assert_contains "$output" "rex server install" "dry-run installs Rex personal server"
     assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
-    assert_contains "$output" "PyJWT[crypto]" "dry-run includes Python dependencies"
+    assert_contains "$output" "python3-cryptography" "dry-run includes system cryptography"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
 }
 
@@ -99,10 +99,10 @@ test_runtime_paths_use_mise_shims() {
 
     shebang=$(head -n 1 "$REPO_ROOT/bin/get-github-app-token.py")
 
-    if [[ $shebang == '#!/home/takashi/.local/share/mise/shims/python3' ]]; then
-        pass "GitHub token helper uses the mise Python shim"
+    if [[ $shebang == '#!/usr/bin/python3' ]]; then
+        pass "GitHub token helper uses the system Python interpreter"
     else
-        fail "GitHub token helper uses the mise Python shim"
+        fail "GitHub token helper uses the system Python interpreter"
     fi
 
 }

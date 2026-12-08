@@ -181,15 +181,6 @@ fi
 log "updating Blender certificate bundles"
 run "$REPO_ROOT/bin/update-blender-certificates"
 
-log "installing Python packages"
-if [[ $DRY_RUN == true ]]; then
-    printf "+ MISE_GLOBAL_CONFIG_FILE=%q %q exec python -- python -m pip install --upgrade '%s'\n" \
-        "$MISE_CONFIG_FILE" "${mise_bin:-$HOME/.local/bin/mise}" 'PyJWT[crypto]'
-else
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" exec python -- \
-        python -m pip install --upgrade 'PyJWT[crypto]'
-fi
-
 log "verifying installed dependencies"
 run jq --version
 run gh --version
@@ -201,12 +192,8 @@ run_mise_exec blender blender --background --factory-startup \
 run_mise_exec uv uv --version
 if [[ $DRY_RUN == true ]]; then
     printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q current\n' "$MISE_CONFIG_FILE" "$mise_bin"
-    printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q exec python -- python -c %q\n' \
-        "$MISE_CONFIG_FILE" "$mise_bin" 'import jwt'
 else
     MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" current
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" exec python -- \
-        python -c 'import jwt'
 fi
 
 log "dependency installation completed"

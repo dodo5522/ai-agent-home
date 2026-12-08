@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from github_app_token_broker.client import TokenClientError, read_token
+from github_app_token_broker.client import TokenClientError, main, read_token
 
 
 def serve_response(socket_path: Path, response: bytes) -> threading.Thread:
@@ -42,5 +42,17 @@ def test_client_rejects_a_malformed_socket_response(tmp_path: Path, response: by
 
     with pytest.raises(TokenClientError, match="cannot load GitHub App token"):
         read_token(socket_path, timeout=1)
+
+    server.join(timeout=1)
+
+
+def test_cli_writes_only_the_socket_token_to_standard_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    socket_path = tmp_path / "token.sock"
+    server = serve_response(socket_path, b"test-installation-token\n")
+
+    assert main(socket_path) == 0
+    assert capsys.readouterr().out == "test-installation-token\n"
 
     server.join(timeout=1)
