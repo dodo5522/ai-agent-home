@@ -22,7 +22,7 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 - Rex の公式 Ubuntu パッケージとログインユーザーの personal server
 - mise管理のBlender 5.2.2
 - `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
-- `bin/get-github-app-token.py` が使用する Python パッケージ `PyJWT[crypto]`
+- GitHub App token broker 用の Ubuntu パッケージ `python3-cryptography`
 
 既に存在する Tailscale と mise は再インストールしません。`apt-get`、
 `mise install`、`pip install` は再実行しても安全な形で呼び出します。
@@ -70,16 +70,31 @@ codex login
 
 ### GitHub App の設定
 
-`.config/github-app/config` に GitHub App の Client ID と Installation ID を設定し、
-秘密鍵を `.config/github-app/private-key.pem` に配置します。その後、設定ディレクトリと
-秘密鍵の権限を制限します。
+GitHub App の秘密鍵は Codex と同じユーザーの home directory に置かず、root 所有の
+token broker にだけ読ませます。App の Client ID と Installation ID を
+`/etc/ai-agent-home/github-app/config` に、秘密鍵を
+`/etc/ai-agent-home/github-app/private-key.pem` に配置します。
 
 ```bash
-chmod 700 ~/.config/github-app
-chmod 600 ~/.config/github-app/config ~/.config/github-app/private-key.pem
+sudo install -d -o root -g root -m 700 /etc/ai-agent-home/github-app
+sudo install -o root -g root -m 600 CONFIG /etc/ai-agent-home/github-app/config
+sudo install -o root -g root -m 600 PRIVATE_KEY.pem /etc/ai-agent-home/github-app/private-key.pem
+sudo systemctl restart github-app-token.socket
 ```
 
-秘密鍵は Git に追加しないでください。
+`github-app-token` group への追加後は、ログアウト／ログインして group membership を
+反映してください。token は socket からのみ取得され、保存されません。値を表示せずに
+確認するには次を実行します。
+
+```bash
+bin/get-github-app-token.py >/dev/null
+git fetch --dry-run origin
+sudo -u takashi test ! -r /etc/ai-agent-home/github-app/private-key.pem
+sudo journalctl -u github-app-token.service --no-pager -n 100
+```
+
+旧 `~/.config/github-app/private-key.pem` は上記の確認後に削除してください。秘密鍵・token・
+journal の内容を Git、shell history、チャットへ追加してはいけません。
 
 ```text
 GITHUB_APP_CLIENT_ID=<client-id>

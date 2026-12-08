@@ -130,7 +130,7 @@ fi
 log "installing Ubuntu packages"
 run_as_root apt-get update
 run_as_root apt-get install -y --no-install-recommends \
-    build-essential ca-certificates curl git jq gh util-linux \
+    build-essential ca-certificates curl git jq gh python3-cryptography util-linux \
     libegl1 libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 \
     libxinerama1 libxrandr2 libxrender1 libxxf86vm1
 
@@ -181,15 +181,6 @@ fi
 log "updating Blender certificate bundles"
 run "$REPO_ROOT/bin/update-blender-certificates"
 
-log "installing Python packages"
-if [[ $DRY_RUN == true ]]; then
-    printf "+ MISE_GLOBAL_CONFIG_FILE=%q %q exec python -- python -m pip install --upgrade '%s'\n" \
-        "$MISE_CONFIG_FILE" "${mise_bin:-$HOME/.local/bin/mise}" 'PyJWT[crypto]'
-else
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" exec python -- \
-        python -m pip install --upgrade 'PyJWT[crypto]'
-fi
-
 log "verifying installed dependencies"
 run jq --version
 run gh --version
@@ -201,12 +192,25 @@ run_mise_exec blender blender --background --factory-startup \
 run_mise_exec uv uv --version
 if [[ $DRY_RUN == true ]]; then
     printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q current\n' "$MISE_CONFIG_FILE" "$mise_bin"
-    printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q exec python -- python -c %q\n' \
-        "$MISE_CONFIG_FILE" "$mise_bin" 'import jwt'
 else
     MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" current
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" exec python -- \
-        python -c 'import jwt'
 fi
 
 log "dependency installation completed"
+
+log "installing GitHub App token broker"
+run_as_root groupadd --system --force github-app-token
+run_as_root usermod --append --groups github-app-token takashi
+run_as_root install -d -o root -g root -m 0700 /etc/ai-agent-home/github-app
+run_as_root install -d -o root -g root -m 0755 /usr/local/lib/ai-agent-home/github_app_token_broker
+run_as_root install -o root -g root -m 0755 \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/broker.py" \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/client.py" \
+    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/server.py" \
+    /usr/local/lib/ai-agent-home/github_app_token_broker/
+run_as_root install -o root -g root -m 0644 \
+    "$REPO_ROOT/systemd/github-app-token.service" \
+    "$REPO_ROOT/systemd/github-app-token.socket" \
+    /etc/systemd/system/
+run_as_root systemctl daemon-reload
+run_as_root systemctl enable --now github-app-token.socket
