@@ -6,6 +6,14 @@ INSTALLER="$REPO_ROOT/install.sh"
 MISE_CONFIG="$REPO_ROOT/.config/mise/config.toml"
 CODEX_CONFIG="$REPO_ROOT/.codex/config.toml"
 failures=0
+test_directory=$(mktemp -d)
+trap 'rm -rf "$test_directory"' EXIT
+mkdir -p "$test_directory/path" "$test_directory/.local/bin"
+ln -s "$(command -v dirname)" "$test_directory/path/dirname"
+
+dry_run() {
+    PATH="$test_directory/path" HOME="$test_directory" "$BASH" "$INSTALLER" --dry-run
+}
 
 fail() {
     printf 'not ok - %s\n' "$1"
@@ -31,7 +39,7 @@ assert_contains() {
 test_dry_run_lists_every_install_phase() {
     local output
 
-    if ! output=$(bash "$INSTALLER" --dry-run 2>&1); then
+    if ! output=$(dry_run 2>&1); then
         fail "dry-run exits successfully"
         return
     fi
@@ -46,8 +54,37 @@ test_dry_run_lists_every_install_phase() {
     assert_contains "$output" "rex server install" "dry-run installs Rex personal server"
     assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
-    assert_contains "$output" "PyJWT[crypto]" "dry-run includes Python dependencies"
+    assert_contains "$output" 'PyJWT\[crypto\]' "dry-run includes Python dependencies"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
+}
+
+test_dry_run_lists_upgrades_for_installed_tools() {
+    local output
+    # The fixtures must be detected but never executed during a dry run.
+    printf '#!/bin/sh\nexit 99\n' >"$test_directory/path/tailscale"
+    cp "$test_directory/path/tailscale" "$test_directory/.local/bin/mise"
+    cat >"$test_directory/path/dpkg-query" <<'EOF'
+#!/bin/sh
+[ "$3" = tailscale ] && printf installed
+EOF
+    chmod +x "$test_directory/path/"{tailscale,dpkg-query} "$test_directory/.local/bin/mise"
+
+    if ! output=$(dry_run 2>&1); then
+        fail "dry-run with installed tools exits successfully"
+        return
+    fi
+
+    assert_contains "$output" "apt-get install -y --only-upgrade tailscale" "dry-run upgrades Tailscale"
+    assert_contains "$output" "mise self-update --yes --no-plugins" "dry-run upgrades mise outside PATH"
+    assert_contains "${output#*"mise self-update --yes --no-plugins"}" "mise install" \
+        "dry-run installs the configured versions after mise updates"
+    assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex update"
+    assert_contains "$output" "pip install --upgrade" "dry-run includes Python dependency updates"
+    if [[ $output == *tailscale.com/install.sh* || $output == *https://mise.run* ]]; then
+        fail "dry-run with installed tools omits the first-time installers"
+    else
+        pass "dry-run with installed tools omits the first-time installers"
+    fi
 }
 
 test_blender_batch_installation() {
@@ -113,6 +150,7 @@ test_blender_batch_installation
 test_help_documents_non_mutating_mode
 test_unknown_option_fails
 test_runtime_paths_use_mise_shims
+test_dry_run_lists_upgrades_for_installed_tools
 
 if ((failures > 0)); then
     printf '%d test(s) failed\n' "$failures" >&2

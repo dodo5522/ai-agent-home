@@ -24,8 +24,7 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 - `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
 - `bin/get-github-app-token.py` が使用する Python パッケージ `PyJWT[crypto]`
 
-既に存在する Tailscale と mise は再インストールしません。`apt-get`、
-`mise install`、`pip install` は再実行しても安全な形で呼び出します。
+未導入のツールはインストールし、導入済みのツールには更新処理を実行します。
 
 ## インストール方法
 
@@ -36,7 +35,8 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 ./install.sh
 ```
 
-実際に変更する前に処理内容を確認するには、dry-run を使用します。
+実際に変更する前に、現在の環境に応じたインストール・更新コマンドを確認するには、
+dry-run を使用します。
 
 ```bash
 ./install.sh --dry-run
@@ -149,8 +149,12 @@ rex version
 
 ## 更新と再実行
 
-`.config/mise/config.toml` のバージョンを変更した後は、`./install.sh` を再実行して
-ください。固定済みツールと Python パッケージが現在の定義に合わせて更新されます。
+`./install.sh` を再実行すると、Ubuntu の依存パッケージ、Tailscale、Rex、mise 本体、
+`PyJWT[crypto]` に利用可能な更新を適用します。Tailscale と mise 本体は、APT で
+導入されている場合は APT で更新し、それ以外の場合は各ツールの更新コマンドを使います。
+
+mise 管理ツールは `.config/mise/config.toml` に指定されたバージョンを使います。
+バージョンを変更した場合は、`./install.sh` を再実行して新しい指定を反映します。
 
 eMudhra CA 事案に伴う mise 管理ツールのみの更新判断と個別の導入・確認手順は
 [専用手順](docs/MISE-EMUDHRA-2026-10.md)を参照してください。
