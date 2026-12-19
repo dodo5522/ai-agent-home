@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import socket
 import sys
+import time
 from pathlib import Path
 
-_REQUEST = b"GET\n"
-_MAX_RESPONSE_SIZE = 4096
+from .protocol import ERROR_RESPONSE, GET_REQUEST, MAX_RESPONSE_SIZE, read_line
+
 DEFAULT_SOCKET_PATH = Path("/run/github-app-token/token.sock")
 
 
@@ -17,16 +18,21 @@ class TokenClientError(Exception):
 
 def read_token(socket_path: Path, timeout: float) -> str:
     """Request and validate one installation token from a local Unix socket."""
+    deadline = time.monotonic() + timeout
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(timeout)
             connection.connect(str(socket_path))
-            connection.sendall(_REQUEST)
-            response = connection.recv(_MAX_RESPONSE_SIZE + 1)
-    except OSError as error:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("broker socket deadline exceeded")
+            connection.settimeout(remaining)
+            connection.sendall(GET_REQUEST)
+            response = read_line(connection, MAX_RESPONSE_SIZE, deadline)
+    except (OSError, ValueError) as error:
         raise TokenClientError("cannot load GitHub App token") from error
 
-    if len(response) > _MAX_RESPONSE_SIZE or not response.endswith(b"\n"):
+    if response == ERROR_RESPONSE:
         raise TokenClientError("cannot load GitHub App token")
     try:
         token = response[:-1].decode("ascii")
@@ -40,7 +46,7 @@ def read_token(socket_path: Path, timeout: float) -> str:
 def main(socket_path: Path = DEFAULT_SOCKET_PATH) -> int:
     """Write one broker token to stdout, or a generic error to stderr."""
     try:
-        token = read_token(socket_path, timeout=10)
+        token = read_token(socket_path, timeout=15)
     except TokenClientError:
         print("cannot load GitHub App token", file=sys.stderr)
         return 1

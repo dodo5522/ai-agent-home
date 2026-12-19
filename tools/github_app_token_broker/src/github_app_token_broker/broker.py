@@ -15,9 +15,9 @@ from typing import Protocol
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
-_GET_REQUEST = b"GET\n"
-_ERROR_RESPONSE = b"ERROR\n"
-_MAX_REQUEST_SIZE = len(_GET_REQUEST) + 1
+from .protocol import ERROR_RESPONSE, GET_REQUEST, MAX_RESPONSE_SIZE, read_line
+
+_CONNECTION_TIMEOUT_SECONDS = 2.0
 _TOKEN_TIMEOUT_SECONDS = 10.0
 _MAX_HTTP_RESPONSE_SIZE = 4096
 
@@ -120,16 +120,28 @@ def _exchange_with_github(request: urllib.request.Request, timeout: float) -> by
 
 def serve_connection(connection: socket.socket, broker: TokenBroker) -> None:
     """Serve one fixed token request without reflecting caller input."""
-    request = connection.recv(_MAX_REQUEST_SIZE)
-    if request != _GET_REQUEST:
-        connection.sendall(_ERROR_RESPONSE)
-        return
     try:
-        token = broker.issue_token()
-    except Exception:
-        connection.sendall(_ERROR_RESPONSE)
+        try:
+            request = read_line(
+                connection, len(GET_REQUEST), time.monotonic() + _CONNECTION_TIMEOUT_SECONDS
+            )
+        except ValueError:
+            request = None
+        response = ERROR_RESPONSE
+        if request == GET_REQUEST:
+            try:
+                token = broker.issue_token().encode("ascii")
+                if (
+                    token
+                    and len(token) < MAX_RESPONSE_SIZE
+                    and all(33 <= byte <= 126 for byte in token)
+                    and token + b"\n" != ERROR_RESPONSE
+                ):
+                    response = token + b"\n"
+            except Exception:
+                pass
+        connection.settimeout(_CONNECTION_TIMEOUT_SECONDS)
+        connection.sendall(response)
+    except OSError:
+        # A caller that times out or disconnects cannot hold the service open.
         return
-    if not token or "\n" in token or "\r" in token:
-        connection.sendall(_ERROR_RESPONSE)
-        return
-    connection.sendall(token.encode("ascii") + b"\n")

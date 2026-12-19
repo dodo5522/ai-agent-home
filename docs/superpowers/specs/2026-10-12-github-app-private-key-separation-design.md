@@ -18,13 +18,14 @@ App permissions, store access tokens, or expose a general signing service.
 The broker is a system service that runs as `root`. Its executable, unit
 files, App configuration, and private key are root-owned. Codex runs as the
 ordinary login user and can only connect to the broker's Unix-domain socket;
-it cannot read, replace, or execute the privileged implementation.
+it cannot read, replace, or execute the privileged runtime.
 
 The installer will place these privileged files in root-controlled locations:
 
 | Item | Path | Owner and mode |
 | --- | --- | --- |
-| Broker implementation | `/usr/local/lib/ai-agent-home/github_app_token_broker.py` | `root:root`, `0755` |
+| Broker runtime and package | `/usr/local/lib/ai-agent-home/broker-runtime` (symlink to a release directory) | `root:root`, release directory `0700` |
+| Unprivileged client modules | `/usr/local/lib/ai-agent-home/github_app_token_broker/` | `root:root`, files `0644` |
 | App configuration | `/etc/ai-agent-home/github-app/config` | `root:root`, `0600` |
 | App private key | `/etc/ai-agent-home/github-app/private-key.pem` | `root:root`, `0600` |
 | Service and socket units | `/etc/systemd/system/github-app-token.{service,socket}` | `root:root`, `0644` |
@@ -51,10 +52,11 @@ access-token endpoint. It returns only the installation token followed by one
 newline. The response is never cached or written to disk. The broker uses
 short, bounded read, write, connect, and HTTP timeouts.
 
-The implementation uses the system Python and the distro `cryptography`
-package, rather than any interpreter or package directory writable by the login
-user. It uses the Python standard library for the Unix socket and HTTPS
-request. Error messages are stable, generic, and contain no request body,
+The service uses a separate copy of the Python version declared in the mise
+configuration. The installer uses uv to install hash-verified runtime wheels
+from `uv.lock` into this copy and publishes it under a root-only directory.
+Systemd starts the installed package in Python isolated mode. The broker uses
+the Python standard library for the Unix socket and HTTPS request. Error messages are stable, generic, and contain no request body,
 response body, JWT, token, or path to secret material.
 
 The unit uses a minimal environment and service hardening appropriate for an
@@ -84,9 +86,9 @@ The client keeps its existing executable name and output contract. Therefore:
 
 The installer adds the required system packages, installs the root-owned
 broker and systemd unit files, creates the dedicated group, installs the
-root-owned configuration directory, enables the socket, and verifies the
-unprivileged client can reach it. It never copies, prints, or logs a private
-key.
+root-owned configuration directory, and enables the socket. Verify client
+connectivity after configuring the App and starting a new login session.
+The installer never copies, prints, or logs a private key.
 
 The documented setup has the operator create `/etc/ai-agent-home/github-app`,
 move the pre-existing key and App IDs into that directory with `sudo install`,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import socket
 from pathlib import Path
 
-from broker import BrokerConfig, ConfiguredTokenBroker, serve_connection
+from .broker import BrokerConfig, ConfiguredTokenBroker, serve_connection
 
 
 def main() -> int:

@@ -130,7 +130,7 @@ fi
 log "installing Ubuntu packages"
 run_as_root apt-get update
 run_as_root apt-get install -y --no-install-recommends \
-    build-essential ca-certificates curl git jq gh python3-cryptography util-linux \
+    build-essential ca-certificates curl git jq gh util-linux \
     libegl1 libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 \
     libxinerama1 libxrandr2 libxrender1 libxxf86vm1
 
@@ -199,15 +199,58 @@ fi
 log "dependency installation completed"
 
 log "installing GitHub App token broker"
+broker_project="$REPO_ROOT/tools/github_app_token_broker"
+broker_source="$broker_project/src/github_app_token_broker"
+broker_install_dir=/usr/local/lib/ai-agent-home
+broker_mise_data="$temporary_directory/broker-mise"
+broker_requirements="$temporary_directory/broker-requirements.txt"
+
+# Stage a fresh standalone copy of the configured Python, separate from the
+# login user's installed packages. Only the reviewed project and locked wheels
+# will be added to this copy before deploying it under a root-owned directory.
+run env MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" MISE_DATA_DIR="$broker_mise_data" \
+    MISE_PYTHON_COMPILE=false "$mise_bin" install python
+if [[ $DRY_RUN == true ]]; then
+    broker_python_dir="$broker_mise_data/installs/python/<configured-version>"
+    broker_site_packages="$broker_python_dir/lib/<python-version>/site-packages"
+    broker_release="$broker_install_dir/broker-runtime.<release>"
+else
+    broker_python_dir=$(MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" \
+        MISE_DATA_DIR="$broker_mise_data" "$mise_bin" where python)
+    broker_site_packages=$("$broker_python_dir/bin/python3" -I -c \
+        'import sysconfig; print(sysconfig.get_path("purelib"))')
+fi
+
+run_mise_exec uv uv export --project "$broker_project" --locked --no-dev --no-emit-project \
+    --output-file "$broker_requirements" --quiet
+run_mise_exec uv uv pip install --python "$broker_python_dir/bin/python3" \
+    --target "$broker_site_packages" --require-hashes --only-binary :all: \
+    --link-mode copy -r "$broker_requirements"
+run install -d "$broker_site_packages/github_app_token_broker"
+run install -m 0644 "$broker_source/"*.py "$broker_site_packages/github_app_token_broker/"
+run "$broker_python_dir/bin/python3" -IB -c 'import github_app_token_broker.server'
+
 run_as_root groupadd --system --force github-app-token
 run_as_root usermod --append --groups github-app-token takashi
 run_as_root install -d -o root -g root -m 0700 /etc/ai-agent-home/github-app
-run_as_root install -d -o root -g root -m 0755 /usr/local/lib/ai-agent-home/github_app_token_broker
-run_as_root install -o root -g root -m 0755 \
-    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/broker.py" \
-    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/client.py" \
-    "$REPO_ROOT/tools/github_app_token_broker/src/github_app_token_broker/server.py" \
-    /usr/local/lib/ai-agent-home/github_app_token_broker/
+run_as_root install -d -o root -g root -m 0755 "$broker_install_dir/github_app_token_broker"
+
+# Publish only a complete runtime. A live broker can finish using the previous
+# release across a reinstall, and failed preparation cannot replace it.
+if [[ $DRY_RUN == true ]]; then
+    run_as_root mktemp -d "$broker_install_dir/broker-runtime.XXXXXXXX"
+else
+    broker_release=$(run_as_root mktemp -d "$broker_install_dir/broker-runtime.XXXXXXXX")
+fi
+run_as_root cp -a --no-preserve=ownership "$broker_python_dir/." "$broker_release/"
+run_as_root chmod -R go-w "$broker_release"
+run_as_root chmod 0700 "$broker_release"
+run_as_root ln -s "$broker_release" "$broker_release/current"
+run_as_root mv -Tf "$broker_release/current" "$broker_install_dir/broker-runtime"
+
+run_as_root install -o root -g root -m 0644 \
+    "$broker_source/client.py" "$broker_source/protocol.py" \
+    "$broker_install_dir/github_app_token_broker/"
 run_as_root install -o root -g root -m 0644 \
     "$REPO_ROOT/systemd/github-app-token.service" \
     "$REPO_ROOT/systemd/github-app-token.socket" \

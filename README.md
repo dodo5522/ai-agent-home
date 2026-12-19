@@ -22,10 +22,10 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 - Rex の公式 Ubuntu パッケージとログインユーザーの personal server
 - mise管理のBlender 5.2.2
 - `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
-- GitHub App token broker 用の Ubuntu パッケージ `python3-cryptography`
+- GitHub App トークンブローカー用の独立した mise 管理の Python と、`uv.lock` に固定された依存関係
 
 既に存在する Tailscale と mise は再インストールしません。`apt-get`、
-`mise install`、`pip install` は再実行しても安全な形で呼び出します。
+`mise install`、`uv pip install` は再実行しても安全な形で呼び出します。
 
 ## インストール方法
 
@@ -134,7 +134,7 @@ tailscale version
 blender --version
 blender --background --factory-startup --python-expr 'print("BLENDER_HEADLESS_OK")'
 mise current
-mise exec python -- python -c 'import jwt; print(jwt.__version__)'
+mise exec python -- python --version
 ```
 
 Rex のバージョンは次のコマンドで確認できます。

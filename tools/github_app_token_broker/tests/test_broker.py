@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import socket
+import threading
+import time
 from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from github_app_token_broker import broker as broker_module
 from github_app_token_broker.broker import (
     BrokerConfig,
     BrokerError,
@@ -38,6 +41,32 @@ def test_broker_returns_one_installation_token_for_get_request() -> None:
 
 def test_broker_rejects_a_non_get_request_without_echoing_it() -> None:
     assert b"secret-input" not in exchange(b"secret-input\n")
+
+
+def test_broker_reads_a_fragmented_request() -> None:
+    server, client = socket.socketpair()
+    with server, client:
+        client.settimeout(1)
+        worker = threading.Thread(target=serve_connection, args=(server, StaticTokenBroker()))
+        worker.start()
+
+        client.sendall(b"G")
+        time.sleep(0.02)
+        client.sendall(b"ET\n")
+        assert client.recv(1024) == b"installation-token\n"
+
+        worker.join(timeout=1)
+        assert not worker.is_alive()
+
+
+def test_broker_returns_after_the_connection_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(broker_module, "_CONNECTION_TIMEOUT_SECONDS", 0.05)
+    server, client = socket.socketpair()
+    with server, client:
+        worker = threading.Thread(target=serve_connection, args=(server, StaticTokenBroker()))
+        worker.start()
+        worker.join(timeout=1)
+        assert not worker.is_alive()
 
 
 def write_config(tmp_path: Path) -> BrokerConfig:

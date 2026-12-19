@@ -46,7 +46,6 @@ test_dry_run_lists_every_install_phase() {
     assert_contains "$output" "rex server install" "dry-run installs Rex personal server"
     assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
-    assert_contains "$output" "python3-cryptography" "dry-run includes system cryptography"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
 }
 
@@ -115,7 +114,11 @@ test_github_app_token_broker_is_installed_as_a_system_service() {
         return
     }
 
-    assert_contains "$output" "python3-cryptography" "dry-run installs system cryptography"
+    assert_contains "$output" "install python" "dry-run stages the configured Python with mise"
+    assert_contains "$output" "--locked --no-dev --no-emit-project" "dry-run exports locked runtime dependencies"
+    assert_contains "$output" "--require-hashes --only-binary" "dry-run verifies hashes and installs wheels"
+    assert_contains "$output" "chmod 0700 /usr/local/lib/ai-agent-home/broker-runtime." "dry-run makes the runtime root-only"
+    assert_contains "$output" "import\\ github_app_token_broker.server" "dry-run checks the isolated import"
     assert_contains "$output" "github-app-token.socket" "dry-run enables token socket"
     assert_contains "$output" "/etc/ai-agent-home/github-app" "dry-run creates root-only App directory"
 }
