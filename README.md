@@ -22,7 +22,7 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 - Rex の公式 Ubuntu パッケージとログインユーザーの personal server
 - mise管理のBlender 5.2.2
 - `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
-- `bin/get-github-app-token.py` が使用する Python パッケージ `PyJWT[crypto]`
+- GitHub App トークンブローカー用の独立した mise 管理の Python と、`uv.lock` に固定された依存関係
 
 未導入のツールはインストールし、導入済みのツールには更新処理を実行します。
 
@@ -70,16 +70,31 @@ codex login
 
 ### GitHub App の設定
 
-`.config/github-app/config` に GitHub App の Client ID と Installation ID を設定し、
-秘密鍵を `.config/github-app/private-key.pem` に配置します。その後、設定ディレクトリと
-秘密鍵の権限を制限します。
+GitHub App の秘密鍵は Codex と同じユーザーの home directory に置かず、root 所有の
+token broker にだけ読ませます。App の Client ID と Installation ID を
+`/etc/ai-agent-home/github-app/config` に、秘密鍵を
+`/etc/ai-agent-home/github-app/private-key.pem` に配置します。
 
 ```bash
-chmod 700 ~/.config/github-app
-chmod 600 ~/.config/github-app/config ~/.config/github-app/private-key.pem
+sudo install -d -o root -g root -m 700 /etc/ai-agent-home/github-app
+sudo install -o root -g root -m 600 CONFIG /etc/ai-agent-home/github-app/config
+sudo install -o root -g root -m 600 PRIVATE_KEY.pem /etc/ai-agent-home/github-app/private-key.pem
+sudo systemctl restart github-app-token.socket
 ```
 
-秘密鍵は Git に追加しないでください。
+`github-app-token` group への追加後は、ログアウト／ログインして group membership を
+反映してください。token は socket からのみ取得され、保存されません。値を表示せずに
+確認するには次を実行します。
+
+```bash
+bin/get-github-app-token.py >/dev/null
+git fetch --dry-run origin
+sudo -u takashi test ! -r /etc/ai-agent-home/github-app/private-key.pem
+sudo journalctl -u github-app-token.service --no-pager -n 100
+```
+
+旧 `~/.config/github-app/private-key.pem` は上記の確認後に削除してください。秘密鍵・token・
+journal の内容を Git、shell history、チャットへ追加してはいけません。
 
 ```text
 GITHUB_APP_CLIENT_ID=<client-id>
@@ -138,7 +153,7 @@ tailscale version
 blender --version
 blender --background --factory-startup --python-expr 'print("BLENDER_HEADLESS_OK")'
 mise current
-mise exec python -- python -c 'import jwt; print(jwt.__version__)'
+mise exec python -- python --version
 ```
 
 Rex のバージョンは次のコマンドで確認できます。
@@ -149,9 +164,10 @@ rex version
 
 ## 更新と再実行
 
-`./install.sh` を再実行すると、Ubuntu の依存パッケージ、Tailscale、Rex、mise 本体、
-`PyJWT[crypto]` に利用可能な更新を適用します。Tailscale と mise 本体は、APT で
-導入されている場合は APT で更新し、それ以外の場合は各ツールの更新コマンドを使います。
+`./install.sh` を再実行すると、Ubuntu の依存パッケージ、Tailscale、Rex、mise 本体に
+利用可能な更新を適用します。Tailscale と mise 本体は、APT で導入されている場合は
+APT で更新し、それ以外の場合は各ツールの更新コマンドを使います。
+GitHub App トークンブローカーは、`uv.lock` に固定された Python 依存関係で再構築します。
 
 mise 管理ツールは `.config/mise/config.toml` に指定されたバージョンを使います。
 バージョンを変更した場合は、`./install.sh` を再実行して新しい指定を反映します。

@@ -190,9 +190,6 @@ run_mise install
 log "updating Blender certificate bundles"
 run "$REPO_ROOT/bin/update-blender-certificates"
 
-log "installing or updating Python packages"
-run_mise exec python -- python -m pip install --upgrade 'PyJWT[crypto]'
-
 log "verifying installed dependencies"
 run jq --version
 run gh --version
@@ -203,6 +200,65 @@ run_mise exec blender -- blender --background --factory-startup \
     --python-expr 'print("BLENDER_HEADLESS_OK")'
 run_mise exec uv -- uv --version
 run_mise current
-run_mise exec python -- python -c 'import jwt'
+
+log "installing GitHub App token broker"
+broker_project="$REPO_ROOT/tools/github_app_token_broker"
+broker_source="$broker_project/src/github_app_token_broker"
+broker_install_dir=/usr/local/lib/ai-agent-home
+broker_mise_data="$temporary_directory/broker-mise"
+broker_requirements="$temporary_directory/broker-requirements.txt"
+
+# Stage a fresh standalone copy of the configured Python, separate from the
+# login user's installed packages. Only the reviewed project and locked wheels
+# will be added to this copy before deploying it under a root-owned directory.
+run env MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" MISE_DATA_DIR="$broker_mise_data" \
+    MISE_PYTHON_COMPILE=false "$mise_bin" install python
+if [[ $DRY_RUN == true ]]; then
+    broker_python_dir="$broker_mise_data/installs/python/<configured-version>"
+    broker_site_packages="$broker_python_dir/lib/<python-version>/site-packages"
+    broker_release="$broker_install_dir/broker-runtime.<release>"
+else
+    broker_python_dir=$(MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" \
+        MISE_DATA_DIR="$broker_mise_data" "$mise_bin" where python)
+    broker_site_packages=$("$broker_python_dir/bin/python3" -I -c \
+        'import sysconfig; print(sysconfig.get_path("purelib"))')
+fi
+
+run_mise exec uv -- uv export --project "$broker_project" --locked --no-dev --no-emit-project \
+    --output-file "$broker_requirements" --quiet
+run_mise exec uv -- uv pip install --python "$broker_python_dir/bin/python3" \
+    --target "$broker_site_packages" --require-hashes --only-binary :all: \
+    --link-mode copy -r "$broker_requirements"
+run install -d "$broker_site_packages/github_app_token_broker"
+run install -m 0644 "$broker_source/"*.py "$broker_site_packages/github_app_token_broker/"
+run "$broker_python_dir/bin/python3" -IB -c 'import github_app_token_broker.server'
+
+run_as_root groupadd --system --force github-app-token
+run_as_root usermod --append --groups github-app-token takashi
+run_as_root install -d -o root -g root -m 0700 /etc/ai-agent-home/github-app
+run_as_root install -d -o root -g root -m 0755 "$broker_install_dir/github_app_token_broker"
+
+# Publish only a complete runtime. A live broker can finish using the previous
+# release across a reinstall, and failed preparation cannot replace it.
+if [[ $DRY_RUN == true ]]; then
+    run_as_root mktemp -d "$broker_install_dir/broker-runtime.XXXXXXXX"
+else
+    broker_release=$(run_as_root mktemp -d "$broker_install_dir/broker-runtime.XXXXXXXX")
+fi
+run_as_root cp -a --no-preserve=ownership "$broker_python_dir/." "$broker_release/"
+run_as_root chmod -R go-w "$broker_release"
+run_as_root chmod 0700 "$broker_release"
+run_as_root ln -s "$broker_release" "$broker_release/current"
+run_as_root mv -Tf "$broker_release/current" "$broker_install_dir/broker-runtime"
+
+run_as_root install -o root -g root -m 0644 \
+    "$broker_source/client.py" "$broker_source/protocol.py" \
+    "$broker_install_dir/github_app_token_broker/"
+run_as_root install -o root -g root -m 0644 \
+    "$REPO_ROOT/systemd/github-app-token.service" \
+    "$REPO_ROOT/systemd/github-app-token.socket" \
+    /etc/systemd/system/
+run_as_root systemctl daemon-reload
+run_as_root systemctl enable --now github-app-token.socket
 
 log "dependency installation and update completed"

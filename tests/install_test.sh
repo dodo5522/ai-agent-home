@@ -54,7 +54,6 @@ test_dry_run_lists_every_install_phase() {
     assert_contains "$output" "rex server install" "dry-run installs Rex personal server"
     assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
-    assert_contains "$output" 'PyJWT\[crypto\]' "dry-run includes Python dependencies"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
 }
 
@@ -79,7 +78,8 @@ EOF
     assert_contains "${output#*"mise self-update --yes --no-plugins"}" "mise install" \
         "dry-run installs the configured versions after mise updates"
     assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex update"
-    assert_contains "$output" "pip install --upgrade" "dry-run includes Python dependency updates"
+    assert_contains "$output" "--locked --no-dev --no-emit-project" \
+        "dry-run refreshes the broker from locked Python dependencies"
     if [[ $output == *tailscale.com/install.sh* || $output == *https://mise.run* ]]; then
         fail "dry-run with installed tools omits the first-time installers"
     else
@@ -136,12 +136,33 @@ test_runtime_paths_use_mise_shims() {
 
     shebang=$(head -n 1 "$REPO_ROOT/bin/get-github-app-token.py")
 
-    if [[ $shebang == '#!/home/takashi/.local/share/mise/shims/python3' ]]; then
-        pass "GitHub token helper uses the mise Python shim"
+    if [[ $shebang == '#!/usr/bin/python3' ]]; then
+        pass "GitHub token helper uses the system Python interpreter"
     else
-        fail "GitHub token helper uses the mise Python shim"
+        fail "GitHub token helper uses the system Python interpreter"
     fi
 
+}
+
+test_github_app_token_broker_is_installed_as_a_system_service() {
+    local output service
+
+    output=$(dry_run 2>&1) || {
+        fail "token broker dry-run succeeds"
+        return
+    }
+
+    assert_contains "$output" "install python" "dry-run stages the configured Python with mise"
+    assert_contains "$output" "--locked --no-dev --no-emit-project" "dry-run exports locked runtime dependencies"
+    assert_contains "$output" "--require-hashes --only-binary" "dry-run verifies hashes and installs wheels"
+    assert_contains "$output" "chmod 0700 /usr/local/lib/ai-agent-home/broker-runtime." "dry-run makes the runtime root-only"
+    assert_contains "$output" "import\\ github_app_token_broker.server" "dry-run checks the isolated import"
+    assert_contains "$output" "github-app-token.socket" "dry-run enables token socket"
+    assert_contains "$output" "/etc/ai-agent-home/github-app" "dry-run creates root-only App directory"
+
+    service=$(<"$REPO_ROOT/systemd/github-app-token.service")
+    assert_contains "$service" $'\nStandardInput=null\n' "service preserves native activation descriptors"
+    assert_contains "$service" $'\nStartLimitIntervalSec=0\n' "per-request service starts are not rate limited"
 }
 
 
@@ -150,6 +171,7 @@ test_blender_batch_installation
 test_help_documents_non_mutating_mode
 test_unknown_option_fails
 test_runtime_paths_use_mise_shims
+test_github_app_token_broker_is_installed_as_a_system_service
 test_dry_run_lists_upgrades_for_installed_tools
 
 if ((failures > 0)); then

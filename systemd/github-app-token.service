@@ -1,0 +1,21 @@
+[Unit]
+Description=GitHub App installation-token broker
+Requires=github-app-token.socket
+After=network-online.target
+Wants=network-online.target
+# Each request is a fresh activation. Keep throttling at the socket.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/local/lib/ai-agent-home/broker-runtime/bin/python3 -IB -m github_app_token_broker.server
+RuntimeMaxSec=20s
+StandardInput=null
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadOnlyPaths=/etc/ai-agent-home/github-app /usr/local/lib/ai-agent-home
+UMask=0077
