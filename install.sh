@@ -9,11 +9,11 @@ usage() {
     cat <<'EOF'
 Usage: ./install.sh [--dry-run] [--help]
 
-Install the Ubuntu packages, Tailscale, mise-managed tools, and Python
-packages required by this home-directory template.
+Install or update the Ubuntu packages, Tailscale, Rex, mise, mise-managed
+tools, and Python packages required by this home-directory template.
 
 Options:
-  --dry-run  Print the installation steps without changing the system.
+  --dry-run  Print the installation and update steps without changing the system.
   --help     Show this help message.
 EOF
 }
@@ -44,18 +44,18 @@ run_as_root() {
     fi
 }
 
-run_mise_exec() {
-    local tool=$1
-    shift
-
+run_mise() {
     if [[ $DRY_RUN == true ]]; then
-        printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q exec %q -- ' \
-            "$MISE_CONFIG_FILE" "${mise_bin:-$HOME/.local/bin/mise}" "$tool"
+        printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q ' "$MISE_CONFIG_FILE" "$mise_bin"
         printf '%q ' "$@"
         printf '\n'
     else
-        MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" exec "$tool" -- "$@"
+        MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" "$@"
     fi
+}
+
+apt_package_installed() {
+    [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]]
 }
 
 download_and_run() {
@@ -127,24 +127,29 @@ if [[ $DRY_RUN != true ]]; then
     trap 'rm -rf "$temporary_directory"' EXIT
 fi
 
-log "installing Ubuntu packages"
+log "installing or updating Ubuntu packages"
 run_as_root apt-get update
 run_as_root apt-get install -y --no-install-recommends \
     build-essential ca-certificates curl git jq gh util-linux \
     libegl1 libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 \
     libxinerama1 libxrandr2 libxrender1 libxxf86vm1
 
-if [[ $DRY_RUN == true ]] || ! command -v tailscale >/dev/null 2>&1; then
+if ! command -v tailscale >/dev/null 2>&1; then
     log "installing Tailscale"
     download_and_run \
         https://tailscale.com/install.sh \
         "$temporary_directory/install-tailscale.sh" \
         sh
 else
-    log "Tailscale is already installed; skipping"
+    log "updating Tailscale"
+    if apt_package_installed tailscale; then
+        run_as_root apt-get install -y --only-upgrade tailscale
+    else
+        run_as_root tailscale update --yes
+    fi
 fi
 
-log "installing Rex"
+log "installing or updating Rex"
 download_and_run \
     https://pkgs.superlogical.com/rex/install.sh \
     "$temporary_directory/install-rex.sh" \
@@ -153,7 +158,11 @@ run rex version
 run rex server install
 
 mise_bin=$(command -v mise 2>/dev/null || true)
-if [[ $DRY_RUN == true ]] || [[ -z $mise_bin ]]; then
+if [[ -z $mise_bin && -x $HOME/.local/bin/mise ]]; then
+    mise_bin="$HOME/.local/bin/mise"
+fi
+
+if [[ -z $mise_bin ]]; then
     log "installing mise"
     download_and_run \
         https://mise.run \
@@ -161,7 +170,12 @@ if [[ $DRY_RUN == true ]] || [[ -z $mise_bin ]]; then
         sh
     mise_bin="$HOME/.local/bin/mise"
 else
-    log "mise is already installed; skipping"
+    log "updating mise"
+    if [[ $mise_bin -ef /usr/bin/mise ]] && apt_package_installed mise; then
+        run_as_root apt-get install -y --only-upgrade mise
+    else
+        run_mise self-update --yes --no-plugins
+    fi
 fi
 
 if [[ $DRY_RUN != true && ! -x $mise_bin ]]; then
@@ -171,12 +185,7 @@ if [[ $DRY_RUN != true && ! -x $mise_bin ]]; then
 fi
 
 log "installing tools from $MISE_CONFIG_FILE"
-if [[ $DRY_RUN == true ]]; then
-    printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q install\n' \
-        "$MISE_CONFIG_FILE" "${mise_bin:-$HOME/.local/bin/mise}"
-else
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" install
-fi
+run_mise install
 
 log "updating Blender certificate bundles"
 run "$REPO_ROOT/bin/update-blender-certificates"
@@ -186,17 +195,11 @@ run jq --version
 run gh --version
 run flock --version
 run tailscale version
-run_mise_exec blender blender --version
-run_mise_exec blender blender --background --factory-startup \
+run_mise exec blender -- blender --version
+run_mise exec blender -- blender --background --factory-startup \
     --python-expr 'print("BLENDER_HEADLESS_OK")'
-run_mise_exec uv uv --version
-if [[ $DRY_RUN == true ]]; then
-    printf '+ MISE_GLOBAL_CONFIG_FILE=%q %q current\n' "$MISE_CONFIG_FILE" "$mise_bin"
-else
-    MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_FILE" "$mise_bin" current
-fi
-
-log "dependency installation completed"
+run_mise exec uv -- uv --version
+run_mise current
 
 log "installing GitHub App token broker"
 broker_project="$REPO_ROOT/tools/github_app_token_broker"
@@ -221,9 +224,9 @@ else
         'import sysconfig; print(sysconfig.get_path("purelib"))')
 fi
 
-run_mise_exec uv uv export --project "$broker_project" --locked --no-dev --no-emit-project \
+run_mise exec uv -- uv export --project "$broker_project" --locked --no-dev --no-emit-project \
     --output-file "$broker_requirements" --quiet
-run_mise_exec uv uv pip install --python "$broker_python_dir/bin/python3" \
+run_mise exec uv -- uv pip install --python "$broker_python_dir/bin/python3" \
     --target "$broker_site_packages" --require-hashes --only-binary :all: \
     --link-mode copy -r "$broker_requirements"
 run install -d "$broker_site_packages/github_app_token_broker"
@@ -257,3 +260,5 @@ run_as_root install -o root -g root -m 0644 \
     /etc/systemd/system/
 run_as_root systemctl daemon-reload
 run_as_root systemctl enable --now github-app-token.socket
+
+log "dependency installation and update completed"

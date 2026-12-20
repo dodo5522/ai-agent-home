@@ -6,6 +6,14 @@ INSTALLER="$REPO_ROOT/install.sh"
 MISE_CONFIG="$REPO_ROOT/.config/mise/config.toml"
 CODEX_CONFIG="$REPO_ROOT/.codex/config.toml"
 failures=0
+test_directory=$(mktemp -d)
+trap 'rm -rf "$test_directory"' EXIT
+mkdir -p "$test_directory/path" "$test_directory/.local/bin"
+ln -s "$(command -v dirname)" "$test_directory/path/dirname"
+
+dry_run() {
+    PATH="$test_directory/path" HOME="$test_directory" "$BASH" "$INSTALLER" --dry-run
+}
 
 fail() {
     printf 'not ok - %s\n' "$1"
@@ -31,7 +39,7 @@ assert_contains() {
 test_dry_run_lists_every_install_phase() {
     local output
 
-    if ! output=$(bash "$INSTALLER" --dry-run 2>&1); then
+    if ! output=$(dry_run 2>&1); then
         fail "dry-run exits successfully"
         return
     fi
@@ -39,7 +47,7 @@ test_dry_run_lists_every_install_phase() {
 
     assert_contains "$output" "apt-get install" "dry-run includes Ubuntu packages"
     assert_contains "$output" "util-linux" "dry-run includes flock provider"
-    assert_contains "$output" "git jq gh" "dry-run installs GitHub CLI"
+    assert_contains "$output" "git jq gh util-linux" "dry-run installs GitHub CLI"
     assert_contains "$output" "tailscale.com/install.sh" "dry-run includes Tailscale"
     assert_contains "$output" "mise.run" "dry-run includes mise"
     assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex installer"
@@ -47,6 +55,36 @@ test_dry_run_lists_every_install_phase() {
     assert_contains "$output" "rex version" "dry-run verifies Rex"
     assert_contains "$output" "mise install" "dry-run includes configured tools"
     assert_contains "$output" "+ gh --version" "dry-run verifies GitHub CLI"
+}
+
+test_dry_run_lists_upgrades_for_installed_tools() {
+    local output
+    # The fixtures must be detected but never executed during a dry run.
+    printf '#!/bin/sh\nexit 99\n' >"$test_directory/path/tailscale"
+    cp "$test_directory/path/tailscale" "$test_directory/.local/bin/mise"
+    cat >"$test_directory/path/dpkg-query" <<'EOF'
+#!/bin/sh
+[ "$3" = tailscale ] && printf installed
+EOF
+    chmod +x "$test_directory/path/"{tailscale,dpkg-query} "$test_directory/.local/bin/mise"
+
+    if ! output=$(dry_run 2>&1); then
+        fail "dry-run with installed tools exits successfully"
+        return
+    fi
+
+    assert_contains "$output" "apt-get install -y --only-upgrade tailscale" "dry-run upgrades Tailscale"
+    assert_contains "$output" "mise self-update --yes --no-plugins" "dry-run upgrades mise outside PATH"
+    assert_contains "${output#*"mise self-update --yes --no-plugins"}" "mise install" \
+        "dry-run installs the configured versions after mise updates"
+    assert_contains "$output" "https://pkgs.superlogical.com/rex/install.sh" "dry-run includes Rex update"
+    assert_contains "$output" "--locked --no-dev --no-emit-project" \
+        "dry-run refreshes the broker from locked Python dependencies"
+    if [[ $output == *tailscale.com/install.sh* || $output == *https://mise.run* ]]; then
+        fail "dry-run with installed tools omits the first-time installers"
+    else
+        pass "dry-run with installed tools omits the first-time installers"
+    fi
 }
 
 test_blender_batch_installation() {
@@ -109,7 +147,7 @@ test_runtime_paths_use_mise_shims() {
 test_github_app_token_broker_is_installed_as_a_system_service() {
     local output service
 
-    output=$(bash "$INSTALLER" --dry-run 2>&1) || {
+    output=$(dry_run 2>&1) || {
         fail "token broker dry-run succeeds"
         return
     }
@@ -134,6 +172,7 @@ test_help_documents_non_mutating_mode
 test_unknown_option_fails
 test_runtime_paths_use_mise_shims
 test_github_app_token_broker_is_installed_as_a_system_service
+test_dry_run_lists_upgrades_for_installed_tools
 
 if ((failures > 0)); then
     printf '%d test(s) failed\n' "$failures" >&2

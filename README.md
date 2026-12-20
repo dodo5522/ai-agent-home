@@ -24,8 +24,7 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 - `.config/mise/config.toml` に固定された Claude Code、Codex CLI、Node.js、Python、uv
 - GitHub App トークンブローカー用の独立した mise 管理の Python と、`uv.lock` に固定された依存関係
 
-既に存在する Tailscale と mise は再インストールしません。`apt-get`、
-`mise install`、`uv pip install` は再実行しても安全な形で呼び出します。
+未導入のツールはインストールし、導入済みのツールには更新処理を実行します。
 
 ## インストール方法
 
@@ -36,7 +35,8 @@ Ubuntu Server VM 上で Rex と Codex を利用するためのホームディレ
 ./install.sh
 ```
 
-実際に変更する前に処理内容を確認するには、dry-run を使用します。
+実際に変更する前に、現在の環境に応じたインストール・更新コマンドを確認するには、
+dry-run を使用します。
 
 ```bash
 ./install.sh --dry-run
@@ -111,6 +111,25 @@ rex version
 インストーラが上記の personal server 設定を実行します。ログアウト後も稼働させる設定と
 接続方法は [Rex の Linux インストール手順](https://www.superlogical.com/rex/docs/linux/installation) を参照してください。
 
+### Rex Skill と hook の導入
+
+Rex 本体のインストール後、Agent を利用するユーザーで実行します。
+`install.sh` は Skill と hook の導入を実行しないため、この設定を別途行ってください。
+
+```bash
+rex skill setup
+rex skill status
+```
+
+検出された Claude Code や Codex に Skill とセッション開始時の hook が導入されます。
+Codex のみを設定する場合は `rex skill setup --agent codex` を使用します。
+`rex skill status` で対象の Skill と hook が `current` になっていることを確認してください。
+
+Codex では `/hooks` から Rex の hook を承認します。その後、Rex 内で新しい Agent
+セッションを開始してください。Claude Code では起動先のフォルダーを信頼する必要があります。
+導入や更新のために `rex skill setup` は再実行できます。
+詳細は [Rex の公式 Agent 導入手順](https://www.superlogical.com/rex/docs/automate/agent-skill) を参照してください。
+
 ### Blender batch modeling
 
 Blender標準CLIでバックグラウンド実行します。MCPサーバーやGUIは不要です。
@@ -145,8 +164,13 @@ rex version
 
 ## 更新と再実行
 
-`.config/mise/config.toml` のバージョンを変更した後は、`./install.sh` を再実行して
-ください。固定済みツールと Python パッケージが現在の定義に合わせて更新されます。
+`./install.sh` を再実行すると、Ubuntu の依存パッケージ、Tailscale、Rex、mise 本体に
+利用可能な更新を適用します。Tailscale と mise 本体は、APT で導入されている場合は
+APT で更新し、それ以外の場合は各ツールの更新コマンドを使います。
+GitHub App トークンブローカーは、`uv.lock` に固定された Python 依存関係で再構築します。
+
+mise 管理ツールは `.config/mise/config.toml` に指定されたバージョンを使います。
+バージョンを変更した場合は、`./install.sh` を再実行して新しい指定を反映します。
 
 eMudhra CA 事案に伴う mise 管理ツールのみの更新判断と個別の導入・確認手順は
 [専用手順](docs/MISE-EMUDHRA-2026-10.md)を参照してください。
