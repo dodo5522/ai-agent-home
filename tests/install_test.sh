@@ -107,7 +107,7 @@ test_runtime_paths_use_mise_shims() {
 }
 
 test_github_app_token_broker_is_installed_as_a_system_service() {
-    local output
+    local output service
 
     output=$(bash "$INSTALLER" --dry-run 2>&1) || {
         fail "token broker dry-run succeeds"
@@ -121,6 +121,10 @@ test_github_app_token_broker_is_installed_as_a_system_service() {
     assert_contains "$output" "import\\ github_app_token_broker.server" "dry-run checks the isolated import"
     assert_contains "$output" "github-app-token.socket" "dry-run enables token socket"
     assert_contains "$output" "/etc/ai-agent-home/github-app" "dry-run creates root-only App directory"
+
+    service=$(<"$REPO_ROOT/systemd/github-app-token.service")
+    assert_contains "$service" $'\nStandardInput=null\n' "service preserves native activation descriptors"
+    assert_contains "$service" $'\nStartLimitIntervalSec=0\n' "per-request service starts are not rate limited"
 }
 
 

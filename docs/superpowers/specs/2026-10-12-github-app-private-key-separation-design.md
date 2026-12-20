@@ -41,7 +41,12 @@ to the key. No other users are added to that group.
 
 `github-app-token.socket` owns a single Unix stream socket at
 `/run/github-app-token/token.sock` and activates
-`github-app-token.service` on demand. The service accepts exactly one request:
+`github-app-token.service` on demand, passing the listener as file descriptor 3.
+Each service process accepts one request and exits. Start rate limiting is
+disabled for this service so a burst of legitimate requests can start it
+repeatedly. The socket unit retains systemd's own connection rate limits.
+
+The service accepts the following request:
 the ASCII line `GET\n`. It rejects all other requests without reflecting their
 content, so callers cannot choose an App, installation, URL, key path, or JWT
 claims.
