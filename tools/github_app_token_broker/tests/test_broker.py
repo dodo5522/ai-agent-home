@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import base64
+import json
 import socket
 import threading
 import time
 from pathlib import Path
+from urllib.request import Request
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -69,7 +72,10 @@ def test_broker_returns_after_the_connection_deadline(monkeypatch: pytest.Monkey
         assert not worker.is_alive()
 
 
-def write_config(tmp_path: Path) -> BrokerConfig:
+def write_config(
+    tmp_path: Path,
+    contents: str = "GITHUB_APP_CLIENT_ID=client-id\nGITHUB_APP_INSTALLATION_ID=42\n",
+) -> BrokerConfig:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     key_path = tmp_path / "private-key.pem"
     key_path.write_bytes(
@@ -80,26 +86,36 @@ def write_config(tmp_path: Path) -> BrokerConfig:
         )
     )
     config_path = tmp_path / "config"
-    config_path.write_text(
-        "GITHUB_APP_CLIENT_ID=client-id\nGITHUB_APP_INSTALLATION_ID=42\n", encoding="utf-8"
-    )
+    config_path.write_text(contents, encoding="utf-8")
     return BrokerConfig(config_path=config_path, private_key_path=key_path)
 
 
-def test_broker_returns_installation_token_from_fixed_exchange(tmp_path: Path) -> None:
-    seen: dict[str, object] = {}
-
-    def exchange(request: object, timeout: float) -> bytes:
-        seen["request"] = request
-        seen["timeout"] = timeout
+@pytest.mark.parametrize(
+    "config_contents",
+    [
+        "GITHUB_APP_CLIENT_ID=client-id\nGITHUB_APP_INSTALLATION_ID=42\n",
+        "GITHUB_APP_CLIENT_ID='client-id'\nGITHUB_APP_INSTALLATION_ID=\"42\"\n",
+        "  # Legacy configuration\n\n  GITHUB_APP_CLIENT_ID \t= client-id  \n"
+        "GITHUB_APP_INSTALLATION_ID = 42\n",
+    ],
+)
+def test_broker_returns_installation_token_from_fixed_exchange(
+    tmp_path: Path, config_contents: str
+) -> None:
+    def exchange(request: Request, timeout: float) -> bytes:
+        assert request.full_url == "https://api.github.com/app/installations/42/access_tokens"
+        _, claims, _ = request.headers["Authorization"].removeprefix("Bearer ").split(".")
+        padded_claims = claims + "=" * (-len(claims) % 4)
+        assert json.loads(base64.urlsafe_b64decode(padded_claims))["iss"] == "client-id"
+        assert timeout == 10
         return b'{"token":"installation-token"}'
 
-    assert request_installation_token(write_config(tmp_path), exchange) == "installation-token"
-    assert seen["timeout"] == 10
+    config = write_config(tmp_path, config_contents)
+    assert request_installation_token(config, exchange) == "installation-token"
 
 
 def test_broker_hides_sensitive_exchange_failures(tmp_path: Path) -> None:
-    def exchange(request: object, timeout: float) -> bytes:
+    def exchange(request: Request, timeout: float) -> bytes:
         raise OSError("sensitive-response-body")
 
     with pytest.raises(BrokerError, match="cannot load GitHub App token") as error:

@@ -90,8 +90,9 @@ def _load_config(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         key, separator, value = raw_line.partition("=")
+        key = key.strip()
         if separator and key in {"GITHUB_APP_CLIENT_ID", "GITHUB_APP_INSTALLATION_ID"}:
-            values[key] = value.strip()
+            values[key] = value.strip().strip("'\"")
     if not values.get("GITHUB_APP_CLIENT_ID") or not values.get("GITHUB_APP_INSTALLATION_ID"):
         raise ValueError("missing configuration")
     return values
